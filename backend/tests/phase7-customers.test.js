@@ -33,12 +33,35 @@ describe('Phase 7 — Customer Management', () => {
     expect(account.rows.length).toBe(1);
   });
 
-  test('duplicate phone number is rejected, not silently overwritten', async () => {
-    await request(app).post('/api/customers').set('Authorization', `Bearer ${token}`).send({ fullName: 'Ama Mensah', phone: '0209990002' });
-    const dup = await request(app).post('/api/customers').set('Authorization', `Bearer ${token}`).send({ fullName: 'Different Name', phone: '0209990002' });
-    expect(dup.status).toBe(409);
+  test('two different customers are allowed to share a phone number (migration 012)', async () => {
+    const first = await request(app).post('/api/customers').set('Authorization', `Bearer ${token}`).send({ fullName: 'Ama Mensah', phone: '0209990002' });
+    expect(first.status).toBe(201);
+    const second = await request(app).post('/api/customers').set('Authorization', `Bearer ${token}`).send({ fullName: 'Household Member', phone: '0209990002' });
+    expect(second.status).toBe(201);
     const count = await pool.query(`SELECT COUNT(*)::int AS n FROM customers WHERE phone = '0209990002'`);
-    expect(count.rows[0].n).toBe(1);
+    expect(count.rows[0].n).toBe(2);
+  });
+
+  test('by-phone lookup returns every customer on a shared number, oldest first', async () => {
+    const first = await request(app).post('/api/customers').set('Authorization', `Bearer ${token}`).send({ fullName: 'First Registered', phone: '0209990010' });
+    const second = await request(app).post('/api/customers').set('Authorization', `Bearer ${token}`).send({ fullName: 'Second Registered', phone: '0209990010' });
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+
+    const res = await request(app).get('/api/customers/by-phone/0209990010').set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.matches.map(m => m.full_name)).toEqual(['First Registered', 'Second Registered']);
+  });
+
+  test('by-phone lookup returns no matches for an unused number', async () => {
+    const res = await request(app).get('/api/customers/by-phone/0209990099').set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.matches).toEqual([]);
+  });
+
+  test('by-phone route is checked before the customerCode route', async () => {
+    const res = await request(app).get('/api/customers/by-phone/0209990010').set('Authorization', `Bearer ${token}`);
+    expect(res.status).not.toBe(400); // would 400 if matched against customerCodeValidator instead
   });
 
   test('customer IDs are unique under concurrent registration', async () => {

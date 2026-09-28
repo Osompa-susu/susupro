@@ -30,6 +30,18 @@ async function register({ fullName, phone, community, savingsPlan, smsNotificati
   }
 }
 
+// Used by the registration form to warn a worker BEFORE they submit,
+// when a phone number is already on another customer's account —
+// phones are no longer unique (migration 012, household members often
+// share one), so this is a confirmation prompt, not a hard block.
+async function findByPhone(phone) {
+  const { rows } = await pool.query(
+    `SELECT customer_code, full_name, status FROM customers WHERE phone = $1 ORDER BY created_at ASC`,
+    [phone]
+  );
+  return rows;
+}
+
 async function search({ query, limit = 20, offset = 0 }) {
   const { rows } = await pool.query(
     `SELECT c.customer_code, c.full_name, c.phone, c.status, COALESCE(ab.balance, 0) AS balance
@@ -77,4 +89,4 @@ async function setSmsConsent({ customerCode, enabled, changedBy, ip }) {
   return rows[0];
 }
 
-module.exports = { register, search, getByCode, setSmsConsent };
+module.exports = { register, search, getByCode, setSmsConsent, findByPhone };

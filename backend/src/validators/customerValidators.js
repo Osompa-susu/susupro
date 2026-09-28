@@ -12,6 +12,10 @@ const searchValidator = [
   query('q').isString().trim().isLength({ min: 1, max: 100 }).withMessage('Enter a search term.'),
 ];
 
+const findByPhoneValidator = [
+  param('phone').isString().trim().isLength({ min: 9, max: 15 }).withMessage('Enter a valid phone number.'),
+];
+
 const customerCodeValidator = [
   param('customerCode').matches(/^SUS-\d{6}$/).withMessage('Invalid customer code.'),
 ];
@@ -21,4 +25,4 @@ const smsConsentValidator = [
   body('enabled').isBoolean().withMessage('SMS preference must be true or false.'),
 ];
 
-module.exports = { registerValidator, searchValidator, customerCodeValidator, smsConsentValidator };
+module.exports = { registerValidator, searchValidator, customerCodeValidator, smsConsentValidator, findByPhoneValidator };

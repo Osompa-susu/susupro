@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import { Panel } from '../components/Panels.jsx';
@@ -11,6 +11,41 @@ export default function CustomerRegister() {
   const [form, setForm] = useState({ fullName: '', phone: '', community: '', savingsPlan: 'standard', smsNotificationsEnabled: false });
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Phones are allowed to be shared (household members often use one
+  // phone), so instead of a hard block we warn the worker when the
+  // number is already on file and make them explicitly confirm this
+  // really is a different person before the button is enabled.
+  const [phoneMatches, setPhoneMatches] = useState([]);
+  const [checkingPhone, setCheckingPhone] = useState(false);
+  const [confirmedDifferentPerson, setConfirmedDifferentPerson] = useState(false);
+  const debounceRef = useRef(null);
+
+  useEffect(() => {
+    const phone = form.phone.trim().replace(/\s+/g, '');
+    setConfirmedDifferentPerson(false);
+    setPhoneMatches([]);
+    if (phone.length < 9) return undefined;
+
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(async () => {
+      setCheckingPhone(true);
+      try {
+        const { matches } = await apiFetch(`/api/customers/by-phone/${encodeURIComponent(phone)}`);
+        setPhoneMatches(matches || []);
+      } catch {
+        // Non-critical — if the check fails (e.g. offline), just let
+        // registration proceed without the warning rather than block it.
+        setPhoneMatches([]);
+      } finally {
+        setCheckingPhone(false);
+      }
+    }, 500);
+
+    return () => clearTimeout(debounceRef.current);
+  }, [form.phone]);
+
+  const needsConfirmation = phoneMatches.length > 0;
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -42,6 +77,36 @@ export default function CustomerRegister() {
             </Select>
           </div>
 
+          {checkingPhone && (
+            <p className="mb-3 text-xs text-muted">Checking phone number…</p>
+          )}
+
+          {needsConfirmation && (
+            <div className="mb-4 rounded border border-amber-300 bg-amber-50 p-3.5">
+              <p className="text-sm font-semibold text-amber-800">This phone number is already registered</p>
+              <ul className="mt-1 list-disc pl-5 text-sm text-amber-800">
+                {phoneMatches.map(m => (
+                  <li key={m.customer_code}>
+                    {m.full_name} ({m.customer_code}){m.status !== 'active' ? ` — ${m.status}` : ''}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-xs text-amber-700">
+                It's fine for household members to share one phone — but double-check this isn't
+                the same person being registered twice under a different name.
+              </p>
+              <label className="mt-2 flex items-start gap-2 text-sm text-amber-800">
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={confirmedDifferentPerson}
+                  onChange={e => setConfirmedDifferentPerson(e.target.checked)}
+                />
+                <span>Yes, this is a different person — go ahead and register them.</span>
+              </label>
+            </div>
+          )}
+
           <div className="mb-4 mt-1 rounded border border-line bg-paper p-3.5">
             <label className="flex items-start gap-2.5 text-sm">
               <input
@@ -62,7 +127,9 @@ export default function CustomerRegister() {
             </label>
           </div>
 
-          <Button type="submit" loading={submitting}>Register Customer</Button>
+          <Button type="submit" loading={submitting} disabled={needsConfirmation && !confirmedDifferentPerson}>
+            Register Customer
+          </Button>
         </form>
       </Panel>
     </div>

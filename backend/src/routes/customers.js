@@ -1,7 +1,7 @@
 const express = require('express');
 const controller = require('../controllers/customersController');
 const { requireAuth, requireRole } = require('../middleware/auth');
-const { registerValidator, searchValidator, customerCodeValidator, smsConsentValidator } = require('../validators/customerValidators');
+const { registerValidator, searchValidator, customerCodeValidator, smsConsentValidator, findByPhoneValidator } = require('../validators/customerValidators');
 
 const router = express.Router();
 router.use(requireAuth, requireRole('admin', 'worker'));
@@ -10,6 +10,9 @@ router.use(requireAuth, requireRole('admin', 'worker'));
 
 router.post('/', registerValidator, controller.register);
 router.get('/search', searchValidator, controller.search);
+// Must come before /:customerCode — otherwise Express would match
+// "by-phone" as a customerCode value and 400 it via customerCodeValidator.
+router.get('/by-phone/:phone', findByPhoneValidator, controller.findByPhone);
 router.get('/:customerCode', customerCodeValidator, controller.getByCode);
 router.patch('/:customerCode/sms-notifications', smsConsentValidator, controller.setSmsConsent);
 

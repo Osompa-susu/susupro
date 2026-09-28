@@ -18,6 +18,19 @@ async function register(req, res, next) {
   }
 }
 
+// Lets the registration form warn a worker before submitting, when a
+// phone number is already on another customer's account. Phones are
+// no longer unique (migration 012 — household members often share
+// one), so this is a confirmation prompt, not a hard block.
+async function findByPhone(req, res, next) {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) return res.status(400).json({ error: errors.array() });
+  try {
+    const matches = await customerService.findByPhone(req.params.phone.trim().replace(/\s+/g, ''));
+    res.json({ matches });
+  } catch (err) { next(err); }
+}
+
 async function search(req, res, next) {
   const errors = validationResult(req);
   if (!errors.isEmpty()) return res.status(400).json({ error: errors.array() });
@@ -54,4 +67,4 @@ async function setSmsConsent(req, res, next) {
   }
 }
 
-module.exports = { register, search, getByCode, setSmsConsent };
+module.exports = { register, search, getByCode, setSmsConsent, findByPhone };
