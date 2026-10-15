@@ -8,7 +8,7 @@ import Button from '../components/Button.jsx';
 
 export default function CustomerRegister() {
   const navigate = useNavigate();
-  const [form, setForm] = useState({ fullName: '', phone: '', community: '', savingsPlan: 'standard', smsNotificationsEnabled: false });
+  const [form, setForm] = useState({ fullName: '', phone: '', customerCode: '', community: '', savingsPlan: 'standard', smsNotificationsEnabled: false });
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -71,6 +71,13 @@ export default function CustomerRegister() {
             <Input label="Full name" required value={form.fullName} onChange={e => setForm({ ...form, fullName: e.target.value })} />
             <Input label="Phone number" required placeholder="024 000 0000" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} />
             <Input label="Community / Address" value={form.community} onChange={e => setForm({ ...form, community: e.target.value })} />
+            <Input
+              label="Card ID (from the customer's old card)"
+              placeholder="e.g. OS-1042 — blank = auto-generate"
+              value={form.customerCode}
+              onChange={e => setForm({ ...form, customerCode: e.target.value.toUpperCase() })}
+              autoCapitalize="characters"
+            />
             <Select label="Savings plan" value={form.savingsPlan} onChange={e => setForm({ ...form, savingsPlan: e.target.value })}>
               <option value="standard">Standard</option>
               <option value="flexible">Flexible</option>

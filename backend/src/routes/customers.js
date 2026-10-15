@@ -1,7 +1,7 @@
 const express = require('express');
 const controller = require('../controllers/customersController');
 const { requireAuth, requireRole } = require('../middleware/auth');
-const { registerValidator, searchValidator, customerCodeValidator, smsConsentValidator, findByPhoneValidator } = require('../validators/customerValidators');
+const { registerValidator, updateValidator, searchValidator, customerCodeValidator, smsConsentValidator, findByPhoneValidator } = require('../validators/customerValidators');
 
 const router = express.Router();
 router.use(requireAuth, requireRole('admin', 'worker'));
@@ -14,6 +14,8 @@ router.get('/search', searchValidator, controller.search);
 // "by-phone" as a customerCode value and 400 it via customerCodeValidator.
 router.get('/by-phone/:phone', findByPhoneValidator, controller.findByPhone);
 router.get('/:customerCode', customerCodeValidator, controller.getByCode);
+// Admin-only: correct a customer's name/phone/card ID after registration.
+router.patch('/:customerCode', requireRole('admin'), updateValidator, controller.update);
 router.patch('/:customerCode/sms-notifications', smsConsentValidator, controller.setSmsConsent);
 
 module.exports = router;

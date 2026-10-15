@@ -1,7 +1,8 @@
 const { body, param, query } = require('express-validator');
+const { asCustomerCode } = require('./customerCode');
 
 const requestValidator = [
-  body('customerCode').isString().trim().matches(/^SUS-\d{6}$/).withMessage('Invalid customer code.'),
+  asCustomerCode(body('customerCode').isString()),
   body('amount').isFloat({ gt: 0 }).withMessage('Enter an amount greater than 0.'),
 ];
 

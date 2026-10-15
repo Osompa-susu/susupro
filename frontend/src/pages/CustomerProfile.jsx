@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useNotify } from '../context/NotificationContext.jsx';
@@ -13,6 +13,7 @@ import { fmtGHS, fmtDate } from '../utils/format.js';
 
 export default function CustomerProfile() {
   const { customerCode } = useParams();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const notify = useNotify();
   const [data, setData] = useState(null);
@@ -24,6 +25,10 @@ export default function CustomerProfile() {
   const [correctionError, setCorrectionError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [togglingConsent, setTogglingConsent] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editForm, setEditForm] = useState({ fullName: '', phone: '', community: '', newCustomerCode: '' });
+  const [editError, setEditError] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   function load() {
     setLoading(true); setError(null);
@@ -41,6 +46,39 @@ export default function CustomerProfile() {
       notify(err.error || 'Could not update this setting.', 'error');
     } finally {
       setTogglingConsent(false);
+    }
+  }
+
+  function openEdit(c) {
+    setEditForm({ fullName: c.full_name, phone: c.phone, community: c.community || '', newCustomerCode: c.customer_code });
+    setEditError(null);
+    setEditing(true);
+  }
+
+  async function saveEdit() {
+    setSavingEdit(true); setEditError(null);
+    const c = data.customer;
+    // Send only what actually changed.
+    const body = {};
+    if (editForm.fullName.trim() !== c.full_name) body.fullName = editForm.fullName;
+    if (editForm.phone.trim() !== c.phone) body.phone = editForm.phone;
+    if (editForm.community.trim() !== (c.community || '')) body.community = editForm.community;
+    if (editForm.newCustomerCode.trim() !== c.customer_code) body.newCustomerCode = editForm.newCustomerCode;
+    if (Object.keys(body).length === 0) { setEditing(false); setSavingEdit(false); return; }
+    try {
+      const updated = await apiFetch(`/api/customers/${customerCode}`, { method: 'PATCH', body });
+      notify('Customer details updated.');
+      setEditing(false);
+      if (updated.customer_code !== customerCode) {
+        // The card ID itself changed, so the page's address changes too.
+        navigate(`/customers/${updated.customer_code}`, { replace: true });
+      } else {
+        load();
+      }
+    } catch (err) {
+      setEditError(Array.isArray(err.error) ? 'Check the form — some fields are invalid.' : err.error);
+    } finally {
+      setSavingEdit(false);
     }
   }
 
@@ -91,9 +129,10 @@ export default function CustomerProfile() {
         <StatCard label="Total Withdrawn" value={fmtGHS(withdrawals)} />
         <StatCard label="Status" value={c.status} />
       </StatCardRow>
-      <div className="mb-5 flex gap-3">
+      <div className="mb-5 flex flex-wrap gap-3">
         <Link to={`/deposit?customer=${c.customer_code}`}><Button variant="gold">Record Deposit</Button></Link>
         <Link to={`/withdraw?customer=${c.customer_code}`}><Button variant="ghost">Request Withdrawal</Button></Link>
+        {isAdmin && <Button variant="ghost" onClick={() => openEdit(c)}>Edit Details</Button>}
       </div>
       <Panel title="SMS Deposit Notifications">
         <div className="flex items-center justify-between">
@@ -131,6 +170,19 @@ export default function CustomerProfile() {
         )}
       </Panel>
       <Link to="/customers" className="text-sm text-teal underline">← Back to Customers</Link>
+
+      <Modal open={editing} title="Edit Customer Details" onClose={() => setEditing(false)}>
+        <p className="mb-3 text-sm text-muted">
+          Use this to fix typing mistakes. The change is recorded in the audit log with the old and new values.
+          Money history stays attached to the customer, even if the card ID changes.
+        </p>
+        <ErrorBanner message={editError} />
+        <Input label="Full name" value={editForm.fullName} onChange={e => setEditForm({ ...editForm, fullName: e.target.value })} />
+        <Input label="Phone number" value={editForm.phone} onChange={e => setEditForm({ ...editForm, phone: e.target.value })} />
+        <Input label="Community / Address" value={editForm.community} onChange={e => setEditForm({ ...editForm, community: e.target.value })} />
+        <Input label="Card ID" value={editForm.newCustomerCode} onChange={e => setEditForm({ ...editForm, newCustomerCode: e.target.value.toUpperCase() })} />
+        <Button loading={savingEdit} disabled={editForm.fullName.trim().length < 2 || editForm.phone.trim().length < 9} onClick={saveEdit} className="w-full">Save Changes</Button>
+      </Modal>
 
       <Modal open={!!correctionTarget} title="Correct Transaction" onClose={() => setCorrectionTarget(null)}>
         {correctionTarget && (

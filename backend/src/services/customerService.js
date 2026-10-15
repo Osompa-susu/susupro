@@ -7,12 +7,19 @@ function makeAppError(status, message) {
   return err;
 }
 
-async function register({ fullName, phone, community, savingsPlan, smsNotificationsEnabled, registeredBy, ip }) {
+async function register({ fullName, phone, customerCode, community, savingsPlan, smsNotificationsEnabled, registeredBy, ip }) {
   try {
+    // customerCode = the ID printed on the customer's old susu card. When
+    // blank we pass NULL through COALESCE-style branching so the column's
+    // DEFAULT (auto-generated SUS-000123) applies.
+    const hasCode = !!customerCode;
     const custRes = await pool.query(
-      `INSERT INTO customers (full_name, phone, community, savings_plan, sms_notifications_enabled, registered_by)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, customer_code`,
-      [fullName, phone, community || null, savingsPlan || 'standard', !!smsNotificationsEnabled, registeredBy]
+      hasCode
+        ? `INSERT INTO customers (customer_code, full_name, phone, community, savings_plan, sms_notifications_enabled, registered_by)
+           VALUES ($7, $1, $2, $3, $4, $5, $6) RETURNING id, customer_code`
+        : `INSERT INTO customers (full_name, phone, community, savings_plan, sms_notifications_enabled, registered_by)
+           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, customer_code`,
+      [fullName, phone, community || null, savingsPlan || 'standard', !!smsNotificationsEnabled, registeredBy, ...(hasCode ? [customerCode] : [])]
     );
     const customer = custRes.rows[0];
     // A customer never exists without an account — both inserts
@@ -25,9 +32,57 @@ async function register({ fullName, phone, community, savingsPlan, smsNotificati
     await logAudit(pool, { actorUserId: registeredBy, action: 'CUSTOMER_REGISTERED', entityType: 'customer', entityId: customer.id, details: { customerCode: customer.customer_code }, ip });
     return customer;
   } catch (err) {
-    if (err.code === '23505') throw makeAppError(409, 'A customer with this phone number is already registered');
+    // Phones are no longer unique (migration 012), so the only unique
+    // column that can collide here is the card ID.
+    if (err.code === '23505') throw makeAppError(409, 'That card ID is already used by another customer.');
     throw err;
   }
+}
+
+// Admin correction of details typed wrong at registration. Only fields
+// actually supplied are changed; the old and new values are written to the
+// audit log. The card ID can be corrected too — money history is linked by
+// the customer's internal id, not the printed code, so nothing is orphaned.
+async function updateCustomer({ customerCode, fullName, phone, community, newCustomerCode, changedBy, ip }) {
+  const sets = [];
+  const values = [];
+  const add = (column, value) => { values.push(value); sets.push(`${column} = $${values.length}`); };
+  if (fullName !== undefined) add('full_name', fullName);
+  if (phone !== undefined) add('phone', phone);
+  if (community !== undefined) add('community', community || null);
+  if (newCustomerCode) add('customer_code', newCustomerCode);
+  if (sets.length === 0) throw makeAppError(400, 'Nothing to update.');
+
+  const existing = await pool.query(
+    `SELECT id, customer_code, full_name, phone, community FROM customers WHERE customer_code = $1`,
+    [customerCode]
+  );
+  if (existing.rows.length === 0) throw makeAppError(404, 'Customer not found');
+  const before = existing.rows[0];
+
+  values.push(before.id);
+  let updated;
+  try {
+    const res = await pool.query(
+      `UPDATE customers SET ${sets.join(', ')}, updated_at = now() WHERE id = $${values.length}
+       RETURNING customer_code, full_name, phone, community`,
+      values
+    );
+    updated = res.rows[0];
+  } catch (err) {
+    if (err.code === '23505') throw makeAppError(409, 'That card ID is already used by another customer.');
+    throw err;
+  }
+
+  await logAudit(pool, {
+    actorUserId: changedBy, action: 'CUSTOMER_UPDATED', entityType: 'customer', entityId: before.id,
+    details: {
+      before: { customerCode: before.customer_code, fullName: before.full_name, phone: before.phone, community: before.community },
+      after: { customerCode: updated.customer_code, fullName: updated.full_name, phone: updated.phone, community: updated.community },
+    },
+    ip,
+  });
+  return updated;
 }
 
 // Used by the registration form to warn a worker BEFORE they submit,
@@ -89,4 +144,4 @@ async function setSmsConsent({ customerCode, enabled, changedBy, ip }) {
   return rows[0];
 }
 
-module.exports = { register, search, getByCode, setSmsConsent, findByPhone };
+module.exports = { register, updateCustomer, search, getByCode, setSmsConsent, findByPhone };

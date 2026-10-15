@@ -7,11 +7,34 @@ async function register(req, res, next) {
   try {
     const customer = await customerService.register({
       fullName: req.body.fullName.trim(), phone: req.body.phone.trim().replace(/\s+/g, ''),
+      customerCode: req.body.customerCode || undefined,
       community: req.body.community, savingsPlan: req.body.savingsPlan,
       smsNotificationsEnabled: req.body.smsNotificationsEnabled,
       registeredBy: req.user.id, ip: req.ip,
     });
     res.status(201).json(customer);
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    next(err);
+  }
+}
+
+// Admin-only (enforced in the route): fix a typo in a customer's name,
+// phone, community or card ID after registration.
+async function update(req, res, next) {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) return res.status(400).json({ error: errors.array() });
+  try {
+    const b = req.body;
+    const updated = await customerService.updateCustomer({
+      customerCode: req.params.customerCode,
+      fullName: b.fullName !== undefined ? b.fullName.trim() : undefined,
+      phone: b.phone !== undefined ? b.phone.trim().replace(/\s+/g, '') : undefined,
+      community: b.community !== undefined ? (b.community || '').trim() : undefined,
+      newCustomerCode: b.newCustomerCode || undefined,
+      changedBy: req.user.id, ip: req.ip,
+    });
+    res.json(updated);
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
     next(err);
@@ -67,4 +90,4 @@ async function setSmsConsent(req, res, next) {
   }
 }
 
-module.exports = { register, search, getByCode, setSmsConsent, findByPhone };
+module.exports = { register, update, search, getByCode, setSmsConsent, findByPhone };
