@@ -40,7 +40,7 @@ async function recordFeesOwedForLastMonth() {
     `INSERT INTO monthly_fees (account_id, fee_month, amount, status)
      SELECT DISTINCT account_id,
             date_trunc('month', now() - interval '1 month')::date,
-            $1,
+            $1::numeric,
             'pending'
        FROM ledger_entries
       WHERE entry_type = 'deposit' AND status = 'completed'
