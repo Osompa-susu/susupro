@@ -1,6 +1,6 @@
 {
   "appId": "com.susupro.app",
-  "appName": "SusuPro",
+  "appName": "Osompa Savings",
   "webDir": "dist",
   "server": {
     "androidScheme": "https"

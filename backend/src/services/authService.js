@@ -156,7 +156,7 @@ async function setupMfa({ userId, ip }) {
   // their authenticator app (or scan via a QR code built from it on
   // the frontend) — it is never sent again after this response, and
   // GET /api/auth/me deliberately never includes it.
-  return { secret, otpauthLabel: `SusuPro` };
+  return { secret, otpauthLabel: `Osompa Savings` };
 }
 
 async function confirmMfaSetup({ userId, totpCode, ip }) {

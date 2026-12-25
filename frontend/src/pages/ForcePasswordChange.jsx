@@ -51,7 +51,7 @@ export default function ForcePasswordChange() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-teal-dark to-teal p-4">
       <form onSubmit={submit} className="w-full max-w-sm rounded border-t-4 border-gold bg-panel p-8">
-        <h1 className="mb-1 text-base font-bold tracking-wide text-teal-dark">SUSUPRO</h1>
+        <h1 className="mb-1 text-base font-bold tracking-wide text-teal-dark">OSOMPA SAVINGS</h1>
         <p className="mb-5 text-sm text-muted">
           You're signing in with a temporary password. Set a new one to continue.
         </p>

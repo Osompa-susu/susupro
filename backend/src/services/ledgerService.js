@@ -98,7 +98,7 @@ async function tryNotifyDeposit({ accountId, customerCode, depositAmount, ledger
       return;
     }
 
-    const message = `SusuPro: Deposit of GHS ${depositAmount.toFixed(2)} received. New balance: GHS ${Number(newBalance).toFixed(2)}.`;
+    const message = `Osompa Savings: Deposit of GHS ${depositAmount.toFixed(2)} received. New balance: GHS ${Number(newBalance).toFixed(2)}.`;
 
     // Send FIRST, charge the fee only if the send actually succeeded —
     // a customer should never be charged for a message they didn't

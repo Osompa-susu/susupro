@@ -1,4 +1,4 @@
-# SusuPro — Digital Savings & Collection Management System
+# Osompa Savings (SusuPro) — Digital Savings & Collection Management System
 
 A clean, from-scratch project. Built in numbered phases; each phase is completed, tested, and reported on before the next begins — see `docs/phase-reports/` once later phases exist.
 
