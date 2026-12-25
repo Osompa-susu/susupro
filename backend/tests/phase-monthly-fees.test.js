@@ -120,7 +120,11 @@ describe('Monthly susu collection fee', () => {
   });
 
   test('the system billing user exists but cannot log in', async () => {
-    await runMonthlyFeeJob(); // ensures the system user gets created
+    // The system user is created the first time a fee is actually charged,
+    // so give the job something to charge.
+    const customerCode = await registerCustomer(token, '0270000406');
+    await backdatedDeposit(await accountIdFor(customerCode), worker.id, 100, 1);
+    await runMonthlyFeeJob();
     const { rows } = await pool.query(`SELECT status FROM users WHERE staff_code = 'SYS-001'`);
     expect(rows[0].status).toBe('suspended');
 

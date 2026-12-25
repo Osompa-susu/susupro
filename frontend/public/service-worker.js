@@ -5,7 +5,7 @@
 // capability — that is explicitly out of scope until/unless Phase 18
 // is approved, per the master prompt's "do not implement offline
 // financial transactions casually."
-const CACHE_NAME = 'osompa-shell-v2'; // bumped so phones drop the old cached page (and old app name)
+const CACHE_NAME = 'osompa-shell-v3'; // bumped so phones drop the old cached page (and old app name)
 const SHELL_ASSETS = ['/', '/index.html', '/manifest.json'];
 
 self.addEventListener('install', (event) => {

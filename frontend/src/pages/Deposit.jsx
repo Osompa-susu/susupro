@@ -6,6 +6,7 @@ import { Panel } from '../components/Panels.jsx';
 import { EmptyState, ErrorBanner, SuccessBanner } from '../components/Feedback.jsx';
 import { Input } from '../components/FormControls.jsx';
 import Button from '../components/Button.jsx';
+import BookPhotoCapture from '../components/BookPhotoCapture.jsx';
 import { fmtGHS } from '../utils/format.js';
 
 export default function Deposit() {
@@ -18,6 +19,7 @@ export default function Deposit() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [photoFor, setPhotoFor] = useState(null); // transaction code waiting for its susu-book photo
 
   useEffect(() => {
     const pre = params.get('customer');
@@ -40,6 +42,7 @@ export default function Deposit() {
     try {
       const result = await apiFetch('/api/transactions/deposit', { method: 'POST', body: { customerCode: selected.customer_code, amount: Number(amount), idempotencyKey: genIdempotencyKey() } });
       setSuccess(`Transaction ${result.transaction.transaction_code} completed. New balance: ${fmtGHS(result.newBalance)}`);
+      setPhotoFor(result.transaction.transaction_code);
       setSelected(null); setQuery(''); setAmount('');
     } catch (err) {
       setError(err.error);
@@ -55,6 +58,15 @@ export default function Deposit() {
       <p className="mb-5 text-sm text-muted">Search for the customer, then enter the amount collected.</p>
       <Panel className="max-w-lg">
         <SuccessBanner message={success} />
+        {photoFor && (
+          <div className="mb-4">
+            <BookPhotoCapture
+              transactionCode={photoFor}
+              onDone={() => { setPhotoFor(null); setSuccess(s => `${s || ''} Book photo saved.`.trim()); }}
+              onSkip={() => setPhotoFor(null)}
+            />
+          </div>
+        )}
         <input value={query} onChange={e => search(e.target.value)} placeholder="Search by name, phone, or ID..." className="mb-3 w-full rounded border border-line px-3.5 py-2.5 text-sm outline-none focus:border-teal" />
         {results.length > 0 && (
           <div className="mb-3 space-y-1.5">

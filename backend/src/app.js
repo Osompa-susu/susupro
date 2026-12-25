@@ -16,6 +16,7 @@ const auditRoutes = require('./routes/audit');
 const securityRoutes = require('./routes/security');
 const deviceRoutes = require('./routes/devices');
 const billingRoutes = require('./routes/billing');
+const bookPhotoRoutes = require('./routes/bookPhotos');
 
 const app = express();
 
@@ -50,6 +51,7 @@ app.use('/api/audit-logs', auditRoutes);
 app.use('/api/security', securityRoutes);
 app.use('/api/devices', deviceRoutes);
 app.use('/api/billing', billingRoutes);
+app.use('/api/book-photos', bookPhotoRoutes);
 
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 app.use(errorHandler);

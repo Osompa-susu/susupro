@@ -11,6 +11,7 @@ import CustomerProfile from './pages/CustomerProfile.jsx';
 import Deposit from './pages/Deposit.jsx';
 import WithdrawRequest from './pages/WithdrawRequest.jsx';
 import AccountSettings from './pages/AccountSettings.jsx';
+import BookPhotos from './pages/BookPhotos.jsx';
 
 import CustomersList from './pages/admin/CustomersList.jsx';
 import Workers from './pages/admin/Workers.jsx';
@@ -36,6 +37,7 @@ export default function App() {
         <Route path="/customers/register" element={<CustomerRegister />} />
         <Route path="/deposit" element={<Deposit />} />
         <Route path="/withdraw" element={<WithdrawRequest />} />
+        <Route path="/book-photos" element={<BookPhotos />} />
         <Route path="/settings" element={<AccountSettings />} />
         <Route path="/profile" element={<AccountSettings />} />
 

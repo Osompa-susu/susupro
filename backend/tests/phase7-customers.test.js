@@ -110,8 +110,8 @@ describe('Phase 7 — Customer Management', () => {
   test('editing a card ID to one already in use is rejected, and a worker cannot edit at all', async () => {
     const admin = await seedUser({ phone: '0240000298', role: 'admin' });
     const adminToken = await loginAs(admin);
-    await request(app).post('/api/customers').set('Authorization', `Bearer ${token}`).send({ fullName: 'A', phone: '0209990040', customerCode: 'OS-4000' });
-    await request(app).post('/api/customers').set('Authorization', `Bearer ${token}`).send({ fullName: 'B', phone: '0209990041', customerCode: 'OS-4001' });
+    await request(app).post('/api/customers').set('Authorization', `Bearer ${token}`).send({ fullName: 'Customer A', phone: '0209990040', customerCode: 'OS-4000' });
+    await request(app).post('/api/customers').set('Authorization', `Bearer ${token}`).send({ fullName: 'Customer B', phone: '0209990041', customerCode: 'OS-4001' });
 
     const clash = await request(app).patch('/api/customers/OS-4000').set('Authorization', `Bearer ${adminToken}`).send({ newCustomerCode: 'OS-4001' });
     expect(clash.status).toBe(409);
@@ -158,8 +158,13 @@ describe('Phase 7 — Customer Management', () => {
   });
 
   test('a malformed customer code in the URL returns 404-equivalent, not a raw validation error', async () => {
-    const res = await request(app).get('/api/customers/not-a-real-code').set('Authorization', `Bearer ${token}`);
+    const res = await request(app).get('/api/customers/bad!code').set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('Customer not found'); // no format hint leaked
+  });
+
+  test('a well-formed card ID that does not exist is a plain 404', async () => {
+    const res = await request(app).get('/api/customers/NOT-A-REAL-CODE').set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(404);
   });
 });

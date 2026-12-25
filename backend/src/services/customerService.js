@@ -122,7 +122,9 @@ async function getByCode(customerCode) {
   const customer = custRows[0];
 
   const { rows: history } = await pool.query(
-    `SELECT le.transaction_code, le.entry_type, le.signed_amount, le.status, le.created_at, u.full_name AS worker_name
+    `SELECT le.transaction_code, le.entry_type, le.signed_amount, le.status, le.created_at, u.full_name AS worker_name,
+            le.performed_by,
+            EXISTS (SELECT 1 FROM book_photos bp WHERE bp.ledger_entry_id = le.id) AS has_book_photo
        FROM ledger_entries le JOIN users u ON u.id = le.performed_by
       WHERE le.account_id = $1
       ORDER BY le.created_at DESC LIMIT 100`,

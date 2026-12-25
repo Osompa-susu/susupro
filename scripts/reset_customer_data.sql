@@ -8,8 +8,9 @@
 -- once, ONLY after taking a fresh pg_dump backup.
 --
 -- Removed: customers, accounts, ledger entries (deposits/withdrawals/fees/
---          corrections), withdrawal requests + approvals, SMS notification
---          records, monthly fee records.
+--          corrections), the book photos attached to them, withdrawal
+--          requests + approvals, SMS notification records, monthly fee
+--          records.
 -- Kept:    users (all workers/admins, plus the SYS-001 billing system user),
 --          roles, sessions/devices, audit log, security events.
 --
@@ -29,16 +30,20 @@ UNION ALL SELECT 'withdrawal_requests', COUNT(*) FROM withdrawal_requests
 UNION ALL SELECT 'approvals', COUNT(*) FROM approvals
 UNION ALL SELECT 'sms_notifications', COUNT(*) FROM sms_notifications
 UNION ALL SELECT 'monthly_fees', COUNT(*) FROM monthly_fees
+UNION ALL SELECT 'book_photos', COUNT(*) FROM book_photos
 UNION ALL SELECT 'users (KEPT, not deleted)', COUNT(*) FROM users;
 
 -- 2. Wipe. All related tables are listed in one statement so Postgres lets
 --    the foreign keys between them be cleared together.
-TRUNCATE TABLE monthly_fees, sms_notifications, approvals, withdrawal_requests,
+TRUNCATE TABLE book_photos, monthly_fees, sms_notifications, approvals, withdrawal_requests,
                ledger_entries, accounts, customers;
 
 -- 3. Restart auto-generated IDs (SUS-000001, ...) for customers who have no
 --    old card.
 ALTER SEQUENCE customer_code_seq RESTART WITH 1;
+
+-- 3b. Only transactions recorded from now on need a book photo.
+UPDATE book_photo_policy SET effective_from = now();
 
 -- 4. Leave a permanent trace in the audit log that a reset happened.
 INSERT INTO audit_logs (action, entity_type, details)

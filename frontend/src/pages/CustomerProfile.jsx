@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { apiFetch } from '../api/client.js';
+import { apiFetch, apiFetchBlob } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useNotify } from '../context/NotificationContext.jsx';
 import { Panel, StatCard, StatCardRow } from '../components/Panels.jsx';
@@ -8,6 +8,7 @@ import { Skeleton, ErrorBanner, EmptyState } from '../components/Feedback.jsx';
 import DataTable from '../components/DataTable.jsx';
 import Button from '../components/Button.jsx';
 import Modal from '../components/Modal.jsx';
+import BookPhotoCapture from '../components/BookPhotoCapture.jsx';
 import { Input } from '../components/FormControls.jsx';
 import { fmtGHS, fmtDate } from '../utils/format.js';
 
@@ -29,6 +30,8 @@ export default function CustomerProfile() {
   const [editForm, setEditForm] = useState({ fullName: '', phone: '', community: '', newCustomerCode: '' });
   const [editError, setEditError] = useState(null);
   const [savingEdit, setSavingEdit] = useState(false);
+  const [photoView, setPhotoView] = useState(null); // { code, url, error, loading }
+  const [photoAddFor, setPhotoAddFor] = useState(null); // transaction code
 
   function load() {
     setLoading(true); setError(null);
@@ -47,6 +50,20 @@ export default function CustomerProfile() {
     } finally {
       setTogglingConsent(false);
     }
+  }
+
+  async function viewPhoto(code) {
+    setPhotoView({ code, loading: true });
+    try {
+      const blob = await apiFetchBlob(`/api/book-photos/${code}`);
+      setPhotoView({ code, url: URL.createObjectURL(blob) });
+    } catch (err) {
+      setPhotoView({ code, error: err.error || 'Could not load the photo.' });
+    }
+  }
+  function closePhotoView() {
+    if (photoView && photoView.url) URL.revokeObjectURL(photoView.url);
+    setPhotoView(null);
   }
 
   function openEdit(c) {
@@ -163,6 +180,12 @@ export default function CustomerProfile() {
             { key: 'signed_amount', label: 'Amount', render: r => <span className={`num ${r.signed_amount < 0 ? 'text-bad' : 'text-good'}`}>{fmtGHS(r.signed_amount)}</span> },
             { key: 'worker_name', label: 'Worker' },
             { key: 'transaction_code', label: 'Txn ID' },
+            { key: 'book_photo', label: 'Book photo', render: r => {
+              if (r.entry_type !== 'deposit' && r.entry_type !== 'withdrawal') return <span className="text-muted">—</span>;
+              if (r.has_book_photo) return <Button variant="ghost" className="!px-2.5 !py-1 text-xs" onClick={() => viewPhoto(r.transaction_code)}>View</Button>;
+              if (isAdmin || r.performed_by === user.id) return <Button variant="gold" className="!px-2.5 !py-1 text-xs" onClick={() => setPhotoAddFor(r.transaction_code)}>Add</Button>;
+              return <span className="text-xs text-bad">Missing</span>;
+            } },
             ...(isAdmin ? [{ key: 'actions', label: '', render: r => r.entry_type !== 'correction'
               ? <Button variant="ghost" className="!px-2.5 !py-1 text-xs" onClick={() => openCorrection(r)}>Correct</Button>
               : null }] : []),
@@ -170,6 +193,23 @@ export default function CustomerProfile() {
         )}
       </Panel>
       <Link to="/customers" className="text-sm text-teal underline">← Back to Customers</Link>
+
+      <Modal open={!!photoView} title={`Susu book photo — ${photoView ? photoView.code : ''}`} onClose={closePhotoView}>
+        {photoView && photoView.loading && <Skeleton rows={3} />}
+        {photoView && photoView.error && <ErrorBanner message={photoView.error} />}
+        {photoView && photoView.url && <img src={photoView.url} alt="Photo of the susu book page" className="max-h-[70vh] w-full rounded border border-line bg-white object-contain" />}
+      </Modal>
+
+      <Modal open={!!photoAddFor} title="Add susu book photo" onClose={() => setPhotoAddFor(null)}>
+        {photoAddFor && (
+          <BookPhotoCapture
+            transactionCode={photoAddFor}
+            onDone={() => { setPhotoAddFor(null); notify('Book photo saved.'); load(); }}
+            onSkip={() => setPhotoAddFor(null)}
+            skipLabel="Cancel"
+          />
+        )}
+      </Modal>
 
       <Modal open={editing} title="Edit Customer Details" onClose={() => setEditing(false)}>
         <p className="mb-3 text-sm text-muted">

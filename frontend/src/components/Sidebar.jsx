@@ -4,13 +4,13 @@ import { NavLink } from 'react-router-dom';
 const NAV = {
   admin: [
     ['/', 'Dashboard'], ['/customers', 'Customers'], ['/workers', 'Workers'],
-    ['/withdrawals', 'Withdrawals'], ['/transactions', 'Transactions'],
+    ['/withdrawals', 'Withdrawals'], ['/transactions', 'Transactions'], ['/book-photos', 'Book Photos'],
     ['/reports', 'Reports'], ['/audit-logs', 'Audit Logs'],
     ['/security', 'Security'], ['/devices', 'Devices'], ['/settings', 'Settings'],
   ],
   worker: [
     ['/', 'Dashboard'], ['/customers/search', 'Customer Search'], ['/customers/register', 'Register Customer'],
-    ['/deposit', 'Deposit'], ['/withdraw', 'Withdrawal'], ['/my-transactions', 'My Transactions'],
+    ['/deposit', 'Deposit'], ['/withdraw', 'Withdrawal'], ['/my-transactions', 'My Transactions'], ['/book-photos', 'Book Photos'],
     ['/profile', 'Profile'],
   ],
 };
